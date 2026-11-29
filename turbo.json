@@ -5,8 +5,11 @@
       "dependsOn": ["^build"],
       "env": [
         "DATABASE_URL",
+        "JWT_SECRET",
+        "GOOGLE_CLIENT_ID",
         "PORT",
         "BASE_URL",
+        "FRONTEND_URL",
         "NODE_ENV",
         "NEXT_PUBLIC_API_URL",
         "NEXT_PUBLIC_GOOGLE_CLIENT_ID",
