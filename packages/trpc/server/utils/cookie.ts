@@ -1,11 +1,7 @@
-﻿import type { CookieOptions, Response, Request } from "express";
+import type { CookieOptions, Response, Request } from "express";
 import { TRPCContext } from "../context";
 
-const ONE_MINUTE = 60 * 1000; // milliseconds
-const ONE_HOUR = 60 * ONE_MINUTE;
-const ONE_DAY = 24 * ONE_HOUR;
-const ONE_MONTH = 30 * ONE_DAY;
-const ONE_YEAR = 12 * ONE_MONTH;
+import { SESSION_DURATION_SECONDS } from "@repo/services/user";
 
 const isProd = (process.env.NODE_ENV as string) === "production";
 
@@ -14,8 +10,12 @@ const defaultCookieOption: CookieOptions = {
     httpOnly: true,
     secure: isProd,
     sameSite: isProd ? "none" : "lax",
-    maxAge: ONE_YEAR, // One Year
+    // Matches the JWT expiry, so the cookie and the token it carries expire together.
+    maxAge: SESSION_DURATION_SECONDS * 1000,
 };
+
+// clearCookie only works when path/sameSite/secure match the options the cookie was set with.
+const { maxAge: _maxAge, ...clearCookieOption } = defaultCookieOption;
 
 export function createCookieFactory(res: Response) {
     return function createCookie(
@@ -35,7 +35,7 @@ export function getCookieFactory(req: Request) {
 
 export function clearCookieFactory(res: Response) {
     return function clearCookie(name: string) {
-        res.clearCookie(name);
+        res.clearCookie(name, clearCookieOption);
     };
 }
 

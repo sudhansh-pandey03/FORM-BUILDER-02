@@ -1,9 +1,9 @@
-﻿import { z } from 'zod'
+import { z } from 'zod'
 
 export const createUserWithEmailAndPasswordInputModel = z.object({
-    fullName: z.string().describe('name of the user'),
-    email: z.email().describe('email of the user'),
-    password: z.string().describe('password of the user'),
+    fullName: z.string().trim().min(1, 'Full name is required').max(80).describe('name of the user'),
+    email: z.email('Please enter a valid email address').describe('email of the user'),
+    password: z.string().min(8, 'Password must be at least 8 characters long').max(128).describe('password of the user'),
 })
 
 export const createUserWithEmailAndPasswordOutputModel = z.object({
@@ -35,4 +35,11 @@ export const loginWithGoogleInputModel = z.object({
 
 export const loginWithGoogleOutputModel = z.object({
     id: z.string().describe('id of the user'),
+})
+
+// Optional object, not z.undefined(): express.json() turns an empty POST body into {}.
+export const logoutInputModel = z.object({}).optional()
+
+export const logoutOutputModel = z.object({
+    success: z.boolean(),
 })

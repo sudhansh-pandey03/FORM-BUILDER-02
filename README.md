@@ -1,135 +1,77 @@
-# Turborepo starter
+# Form Builder
 
-This Turborepo starter is maintained by the Turborepo core team.
+Build forms, share a link, and collect responses in one place.
 
-## Using this example
+- Create forms with **short text, number, email, yes/no and password** questions
+- Share a public link (copy, WhatsApp, email) — anyone can fill it in without an account
+- Every submission is validated and saved to Postgres
+- See **all responses across all your forms** in one inbox, filter by form, search inside answers, export to CSV
+- Dashboard with totals and a responses-per-day chart
 
-Run the following command:
+See [CHANGES.md](CHANGES.md) for the latest round of fixes and features.
+
+## Tech stack
+
+pnpm + Turborepo monorepo, TypeScript everywhere.
+
+| Path | What it is |
+|---|---|
+| `apps/web` | Next.js 16 (App Router) frontend — shadcn/ui, Tailwind v4, react-hook-form, tRPC + React Query |
+| `apps/api` | Express 5 server — tRPC at `/trpc`, REST at `/api`, OpenAPI spec at `/openapi.json` |
+| `packages/trpc` | tRPC routers (`auth`, `form`), context, auth middleware, cookie helpers |
+| `packages/services` | Business logic (`UserService`, `FormService`, `FormFieldService`, `FormSubmissionService`) |
+| `packages/database` | Drizzle ORM schema + migrations (PostgreSQL) |
+| `packages/logger` | Winston logger |
+
+## Getting started
+
+Requirements: Node 18+, pnpm 9, and PostgreSQL (or Docker).
 
 ```sh
-npx create-turbo@latest
+pnpm install
+
+# Local Postgres (optional — any Postgres URL works)
+docker compose up -d
+
+# Apply migrations
+pnpm db:migrate
+
+# Run web (http://localhost:3000) and API (http://localhost:8000) together
+pnpm dev
 ```
 
-## What's inside?
+### Environment variables
 
-This Turborepo includes the following packages/apps:
+| Variable | Used by | Notes |
+|---|---|---|
+| `DATABASE_URL` | api, database | Postgres connection string |
+| `JWT_SECRET` | api | Long random string used to sign session tokens |
+| `GOOGLE_CLIENT_ID` | api | Google OAuth client ID (verifies Google sign-in) |
+| `PORT` | api | Defaults to 8000 |
+| `BASE_URL` | api | Public URL of the API |
+| `FRONTEND_URL` | api | Public URL of the web app (allowed by CORS) |
+| `NODE_ENV` | api | `production` enables secure cross-site cookies and hides internal error messages |
+| `NEXT_PUBLIC_API_URL` | web | tRPC endpoint, e.g. `http://localhost:8000/trpc` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | web | Same Google client ID as above |
 
-### Apps and Packages
+## Scripts
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Run everything in watch mode |
+| `pnpm build` | Build all apps |
+| `pnpm check-types` | Type-check |
+| `pnpm lint` | Lint |
+| `pnpm db:generate` | Generate a migration after changing `packages/database/models` |
+| `pnpm db:migrate` | Apply migrations |
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+## How it works
 
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
-
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
-
-### Develop
-
-To develop all apps and packages, run the following command:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
+- **Auth** — email/password (scrypt-hashed) or Google. A signed JWT is stored in an httpOnly
+  `authentication-token` cookie for 30 days. `authenticatedProcedure` verifies it on every request.
+- **Ownership** — every owner action (edit/delete form or questions, read responses) checks that the
+  form belongs to the signed-in user. Other users get `404 Not Found`.
+- **Public form** — `/form/<formId>` loads the form with `form.getForm` and posts answers to
+  `form.submitForm`. Both are public. Answers are validated server-side against the form's questions.
+- **Responses inbox** — `/dashboard/responses` uses `form.listAllSubmissions`, which returns every
+  response to the user's forms (newest first, paginated), with answers resolved to question labels.

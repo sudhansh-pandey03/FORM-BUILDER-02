@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const createFormInput = z.object({
-    title: z.string().max(55).describe('Title of the form'),
+    title: z.string().trim().min(1, 'Title is required').max(55).describe('Title of the form'),
     description: z.string().max(300).optional().describe('Description of the form'),
     createdBy: z.string().uuid().describe('UUID of the user creating the form'),
 })
@@ -19,3 +19,17 @@ export const getFormByIdInput = z.object({
 })
 
 export type GetFormByIdInputType = z.infer<typeof getFormByIdInput>
+
+export const updateFormInput = z.object({
+    formId: z.string().uuid().describe('UUID of the form'),
+    title: z.string().trim().min(1, 'Title is required').max(55).optional(),
+    description: z.string().max(300).nullable().optional(),
+})
+
+export type UpdateFormInputType = z.infer<typeof updateFormInput>
+
+export const deleteFormInput = z.object({
+    formId: z.string().uuid().describe('UUID of the form'),
+})
+
+export type DeleteFormInputType = z.infer<typeof deleteFormInput>

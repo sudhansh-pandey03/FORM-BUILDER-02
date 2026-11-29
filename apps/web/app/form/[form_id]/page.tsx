@@ -1,15 +1,17 @@
 "use client";
 
 import { use, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
+import { CheckCircle2Icon, ClipboardListIcon, FileQuestionIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Textarea } from "~/components/ui/textarea";
 import { Label } from "~/components/ui/label";
+import { Skeleton } from "~/components/ui/skeleton";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Field, FieldGroup, FieldLabel, FieldDescription, FieldError } from "~/components/ui/field";
 import { useGetForm, useSubmitForm } from "~/hooks/api/form";
-
-type FieldType = "TEXT" | "NUMBER" | "EMAIL" | "YES_NO" | "PASSWORD";
+import type { FieldType } from "~/lib/form-helpers";
 
 type FormField = {
   id: string;
@@ -22,73 +24,134 @@ type FormField = {
   index: string;
 };
 
+type Answers = Record<string, string>;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function FormFieldInput({
   field,
   register,
-  setValue,
-  watch,
+  control,
   errors,
 }: {
   field: FormField;
-  register: ReturnType<typeof useForm>["register"];
-  setValue: ReturnType<typeof useForm>["setValue"];
-  watch: ReturnType<typeof useForm>["watch"];
-  errors: Record<string, { message?: string }>;
+  register: UseFormRegister<Answers>;
+  control: Control<Answers>;
+  errors: FieldErrors<Answers>;
 }) {
-  const rules = field.isRequired ? { required: `${field.label} is required` } : {};
-  const error = errors[field.labelKey];
+  // Inputs are keyed by field ID: labelKey isn't unique, so two questions with the same label would collide.
+  const name = field.id;
+  const error = errors[name];
+  const required = field.isRequired ? `${field.label} is required` : false;
+
+  const header = (
+    <>
+      <FieldLabel htmlFor={name} className="text-base">
+        <span>
+          {field.label}
+          {field.isRequired && <span className="ml-0.5 text-destructive">*</span>}
+        </span>
+      </FieldLabel>
+      {field.description && <FieldDescription>{field.description}</FieldDescription>}
+    </>
+  );
 
   if (field.type === "YES_NO") {
-    const value = watch(field.labelKey) as string;
     return (
       <Field data-invalid={!!error}>
-        <FieldLabel htmlFor={field.labelKey}>
-          {field.label}
-          {field.isRequired && <span className="text-destructive ml-0.5">*</span>}
-        </FieldLabel>
-        {field.description && <FieldDescription>{field.description}</FieldDescription>}
-        <RadioGroup
-          value={value}
-          onValueChange={(val) => setValue(field.labelKey, val, { shouldValidate: true })}
-          className="flex gap-6 mt-1"
-        >
-          <div className="flex items-center gap-2">
-            <RadioGroupItem value="yes" id={`${field.labelKey}_yes`} />
-            <Label htmlFor={`${field.labelKey}_yes`}>Yes</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <RadioGroupItem value="no" id={`${field.labelKey}_no`} />
-            <Label htmlFor={`${field.labelKey}_no`}>No</Label>
-          </div>
-        </RadioGroup>
+        {header}
+        <Controller
+          name={name}
+          control={control}
+          rules={{ required }}
+          render={({ field: { value, onChange, onBlur, ref } }) => (
+            <RadioGroup
+              ref={ref}
+              value={value ?? ""}
+              onValueChange={onChange}
+              onBlur={onBlur}
+              aria-invalid={!!error}
+              className="mt-1 grid grid-cols-2 gap-3 sm:max-w-xs"
+            >
+              {(["yes", "no"] as const).map((opt) => (
+                <Label
+                  key={opt}
+                  htmlFor={`${name}_${opt}`}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                >
+                  <RadioGroupItem value={opt} id={`${name}_${opt}`} />
+                  {opt === "yes" ? "Yes" : "No"}
+                </Label>
+              ))}
+            </RadioGroup>
+          )}
+        />
         {error && <FieldError>{error.message}</FieldError>}
       </Field>
     );
   }
 
-  const inputType: Record<Exclude<FieldType, "YES_NO">, string> = {
-    TEXT: "text",
-    NUMBER: "number",
-    EMAIL: "email",
-    PASSWORD: "password",
-  };
+  if (field.type === "TEXT") {
+    return (
+      <Field data-invalid={!!error}>
+        {header}
+        <Textarea
+          id={name}
+          rows={2}
+          className="min-h-10 resize-y"
+          placeholder={field.placeholder ?? "Your answer"}
+          aria-invalid={!!error}
+          {...register(name, {
+            required,
+            maxLength: { value: 5000, message: "Answer is too long (max 5000 characters)" },
+          })}
+        />
+        {error && <FieldError>{error.message}</FieldError>}
+      </Field>
+    );
+  }
+
+  const inputType = { NUMBER: "number", EMAIL: "email", PASSWORD: "password" }[field.type];
 
   return (
     <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={field.labelKey}>
-        {field.label}
-        {field.isRequired && <span className="text-destructive ml-0.5">*</span>}
-      </FieldLabel>
-      {field.description && <FieldDescription>{field.description}</FieldDescription>}
+      {header}
       <Input
-        id={field.labelKey}
-        type={inputType[field.type as Exclude<FieldType, "YES_NO">]}
-        placeholder={field.placeholder ?? undefined}
+        id={name}
+        type={inputType}
+        step={field.type === "NUMBER" ? "any" : undefined}
+        inputMode={field.type === "NUMBER" ? "decimal" : undefined}
+        autoComplete={field.type === "EMAIL" ? "email" : field.type === "PASSWORD" ? "off" : undefined}
+        placeholder={field.placeholder ?? (field.type === "EMAIL" ? "name@example.com" : "Your answer")}
         aria-invalid={!!error}
-        {...register(field.labelKey, rules)}
+        {...register(name, {
+          required,
+          maxLength: { value: 5000, message: "Answer is too long (max 5000 characters)" },
+          validate: (v) => {
+            if (!v) return true;
+            if (field.type === "EMAIL" && !EMAIL_PATTERN.test(v.trim())) return "Please enter a valid email address";
+            if (field.type === "NUMBER" && !Number.isFinite(Number(v))) return "Please enter a number";
+            return true;
+          },
+        })}
       />
       {error && <FieldError>{error.message}</FieldError>}
     </Field>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-svh bg-muted/40">
+      <div className="h-2 bg-primary" />
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-10 sm:py-16">
+        {children}
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <ClipboardListIcon className="size-3.5" />
+          Made with Form Builder
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -97,96 +160,134 @@ export default function PublicFormPage({ params }: { params: Promise<{ form_id: 
   const { form, isLoading } = useGetForm(formId);
   const { submitFormAsync } = useSubmitForm();
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
-    setValue,
-    watch,
+    control,
+    reset,
     formState: { errors, isSubmitting },
-  } = useForm();
+  } = useForm<Answers>();
 
-  const onSubmit = async (data: Record<string, unknown>) => {
+  const onSubmit = async (data: Answers) => {
     if (!form) return;
     const values = form.fields
-      .filter((field) => data[field.labelKey] !== undefined && data[field.labelKey] !== "")
+      .filter((field) => data[field.id] !== undefined && String(data[field.id]).trim() !== "")
       .map((field) => ({
         formFieldId: field.id,
-        value: String(data[field.labelKey]),
+        value: String(data[field.id]),
       }));
-    await submitFormAsync({ formId, values });
-    setSubmitted(true);
+    setSubmitError(null);
+    try {
+      await submitFormAsync({ formId, values });
+      setSubmitted(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Something went wrong while submitting. Please try again."
+      );
+    }
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading form...</p>
-      </div>
+      <Shell>
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+      </Shell>
     );
   }
 
   if (!form) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center space-y-2">
+      <Shell>
+        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card p-10 text-center shadow-sm">
+          <FileQuestionIcon className="size-10 text-muted-foreground" />
           <h1 className="text-xl font-semibold">Form not found</h1>
-          <p className="text-sm text-muted-foreground">This form doesn't exist or has been removed.</p>
+          <p className="text-sm text-muted-foreground">This form doesn&apos;t exist or has been removed.</p>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center space-y-2">
-          <h1 className="text-xl font-semibold">Thanks for submitting!</h1>
-          <p className="text-sm text-muted-foreground">Your response has been recorded.</p>
+      <Shell>
+        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card p-10 text-center shadow-sm">
+          <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2Icon className="size-8" />
+          </span>
+          <h1 className="text-xl font-semibold">Thanks for your response!</h1>
+          <p className="text-sm text-muted-foreground">
+            Your answers to <span className="font-medium text-foreground">{form.title}</span> have been recorded.
+          </p>
+          <Button
+            variant="link"
+            onClick={() => {
+              reset();
+              setSubmitted(false);
+            }}
+          >
+            Submit another response
+          </Button>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   const sortedFields = [...(form.fields ?? [])].sort(
     (a, b) => parseFloat(a.index) - parseFloat(b.index)
-  );
+  ) as FormField[];
+  const hasRequired = sortedFields.some((f) => f.isRequired);
 
   return (
-    <div className="min-h-screen bg-background flex items-start justify-center py-16 px-4">
-      <div className="w-full max-w-lg">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight">{form.title}</h1>
-          {form.description && (
-            <p className="mt-2 text-sm text-muted-foreground">{form.description}</p>
-          )}
+    <Shell>
+      <div className="rounded-xl border border-t-4 border-t-primary bg-card p-6 shadow-sm sm:p-8">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{form.title}</h1>
+        {form.description && (
+          <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{form.description}</p>
+        )}
+        {hasRequired && (
+          <p className="mt-4 text-xs text-muted-foreground">
+            <span className="text-destructive">*</span> Required
+          </p>
+        )}
+      </div>
+
+      {sortedFields.length === 0 ? (
+        <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
+          This form has no questions yet. Please check back later.
         </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+          {sortedFields.map((field) => (
+            <div key={field.id} className="rounded-xl border bg-card p-6 shadow-sm">
+              <FieldGroup>
+                <FormFieldInput field={field} register={register} control={control} errors={errors} />
+              </FieldGroup>
+            </div>
+          ))}
 
-        <form onSubmit={handleSubmit(onSubmit as Parameters<typeof handleSubmit>[0])}>
-          <FieldGroup>
-            {sortedFields.length === 0 ? (
-              <p className="text-sm text-muted-foreground">This form has no fields yet.</p>
-            ) : (
-              sortedFields.map((field) => (
-                <FormFieldInput
-                  key={field.id}
-                  field={field as FormField}
-                  register={register}
-                  setValue={setValue}
-                  watch={watch}
-                  errors={errors as Record<string, { message?: string }>}
-                />
-              ))
-            )}
-          </FieldGroup>
+          {submitError && (
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+              {submitError}
+            </p>
+          )}
 
-          {sortedFields.length > 0 && (
-            <Button type="submit" className="mt-8 w-full" disabled={isSubmitting}>
+          <div className="flex items-center justify-between gap-4">
+            <Button type="submit" size="lg" disabled={isSubmitting}>
               {isSubmitting ? "Submitting..." : "Submit"}
             </Button>
-          )}
+            <Button type="button" variant="ghost" size="sm" onClick={() => reset()} disabled={isSubmitting}>
+              Clear form
+            </Button>
+          </div>
         </form>
-      </div>
-    </div>
+      )}
+    </Shell>
   );
 }

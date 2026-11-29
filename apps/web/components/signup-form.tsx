@@ -12,9 +12,11 @@ import {
   FieldSeparator,
 } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
-import { trpc } from "~/trpc/client";
-import { useSignup } from "~/hooks/api/auth";
+import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
+import { useSignup, useLoginWithGoogle } from "~/hooks/api/auth";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
 
 type SignupFormValues = {
   name: string;
@@ -25,12 +27,27 @@ type SignupFormValues = {
 
 export function SignupForm({ className, ...props }: React.ComponentProps<"form">) {
   const { createUserWithEmailAndPasswordAsync } = useSignup();
+  const { loginWithGoogleAsync } = useLoginWithGoogle();
   const router = useRouter();
+
+  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+    if (!credentialResponse.credential) {
+      toast.error("Google sign-up failed. Please try again.");
+      return;
+    }
+    try {
+      await loginWithGoogleAsync({ credential: credentialResponse.credential });
+      router.replace("/dashboard");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Google sign-up failed. Please try again.");
+    }
+  };
 
   const {
     register,
     handleSubmit,
-    formState: { isSubmitting },
+    getValues,
+    formState: { isSubmitting, errors },
   } = useForm<SignupFormValues>({
     defaultValues: {
       name: "",
@@ -41,14 +58,16 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"form">
   });
 
   const onSubmit: SubmitHandler<SignupFormValues> = async (values) => {
-    console.log(values);
-    const { id } = await createUserWithEmailAndPasswordAsync({
-      email: values.email,
-      fullName: values.name,
-      password: values.password,
-    });
-    console.log(`User created with ID=${id}`);
-    router.replace("/dashboard");
+    try {
+      await createUserWithEmailAndPasswordAsync({
+        email: values.email,
+        fullName: values.name,
+        password: values.password,
+      });
+      router.replace("/dashboard");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Sign up failed. Please try again.");
+    }
   };
 
   return (
@@ -70,8 +89,13 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"form">
             id="name"
             type="text"
             placeholder="John Doe"
-            {...register("name", { required: true })}
+            autoComplete="name"
+            {...register("name", {
+              validate: (v) => v.trim().length > 0 || "Full name is required",
+              maxLength: { value: 80, message: "Must be at most 80 characters" },
+            })}
           />
+          {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
         </Field>
         <Field>
           <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -79,48 +103,63 @@ export function SignupForm({ className, ...props }: React.ComponentProps<"form">
             id="email"
             type="email"
             placeholder="m@example.com"
-            {...register("email", { required: true })}
+            autoComplete="email"
+            {...register("email", { required: "Email is required" })}
           />
-          <FieldDescription>
-            We&apos;ll use this to contact you. We will not share your email with anyone else.
-          </FieldDescription>
+          {errors.email ? (
+            <p className="text-sm text-destructive">{errors.email.message}</p>
+          ) : (
+            <FieldDescription>We&apos;ll never share your email with anyone else.</FieldDescription>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor="password">Password</FieldLabel>
           <Input
             id="password"
             type="password"
-            {...register("password", { required: true, minLength: 8 })}
+            {...register("password", {
+              required: "Password is required",
+              minLength: { value: 8, message: "Must be at least 8 characters long." },
+            })}
           />
-          <FieldDescription>Must be at least 8 characters long.</FieldDescription>
+          {errors.password ? (
+            <p className="text-sm text-destructive">{errors.password.message}</p>
+          ) : (
+            <FieldDescription>Must be at least 8 characters long.</FieldDescription>
+          )}
         </Field>
         <Field>
           <FieldLabel htmlFor="confirm-password">Confirm Password</FieldLabel>
           <Input
             id="confirm-password"
             type="password"
-            {...register("confirmPassword", { required: true })}
+            {...register("confirmPassword", {
+              required: "Please confirm your password",
+              validate: (value) => value === getValues("password") || "Passwords do not match",
+            })}
           />
-          <FieldDescription>Please confirm your password.</FieldDescription>
+          {errors.confirmPassword ? (
+            <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
+          ) : (
+            <FieldDescription>Please confirm your password.</FieldDescription>
+          )}
         </Field>
         <Field>
           <Button type="submit" disabled={isSubmitting}>
-            Create Account
+            {isSubmitting ? "Creating account..." : "Create account"}
           </Button>
         </Field>
         <FieldSeparator>Or continue with</FieldSeparator>
         <Field>
-          <Button variant="outline" type="button">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <path
-                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
-                fill="currentColor"
-              />
-            </svg>
-            Sign up with GitHub
-          </Button>
+          <div className="flex justify-center">
+            <GoogleLogin
+              text="signup_with"
+              onSuccess={handleGoogleSuccess}
+              onError={() => toast.error("Google sign-up failed. Please try again.")}
+            />
+          </div>
           <FieldDescription className="px-6 text-center">
-            Already have an account? <a href="#">Sign in</a>
+            Already have an account? <Link href="/login">Sign in</Link>
           </FieldDescription>
         </Field>
       </FieldGroup>

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const createFormInputModel = z.object({
-    title: z.string().max(55).describe('Title of the form'),
+    title: z.string().trim().min(1, 'Title is required').max(55).describe('Title of the form'),
     description: z.string().max(300).optional().describe('Description of the form'),
 })
 
@@ -16,8 +16,28 @@ export const listFormsOutputModel = z.array(
         description: z.string().nullable().optional().describe('Description of the form'),
         createdAt: z.date().nullable().describe('Creation timestamp'),
         updatedAt: z.date().nullable().describe('Last updated timestamp'),
+        responseCount: z.number().describe('Number of responses received'),
+        lastResponseAt: z.date().nullable().describe('When the latest response arrived'),
     })
 )
+
+export const updateFormInputModel = z.object({
+    formId: z.string().uuid().describe('UUID of the form'),
+    title: z.string().trim().min(1, 'Title is required').max(55).optional(),
+    description: z.string().max(300).nullable().optional(),
+})
+
+export const updateFormOutputModel = z.object({
+    id: z.string(),
+})
+
+export const deleteFormInputModel = z.object({
+    formId: z.string().uuid().describe('UUID of the form to delete'),
+})
+
+export const deleteFormOutputModel = z.object({
+    id: z.string(),
+})
 
 // Form Field models
 const fieldTypeEnum = z.enum(['TEXT', 'NUMBER', 'EMAIL', 'YES_NO', 'PASSWORD'])
@@ -35,7 +55,7 @@ const formFieldObject = z.object({
 
 export const createFieldInputModel = z.object({
     formId: z.string().uuid().describe('UUID of the form'),
-    label: z.string().max(100).describe('Display label for the field'),
+    label: z.string().trim().min(1, 'Label is required').max(100).describe('Display label for the field'),
     type: fieldTypeEnum.describe('Type of the field'),
     description: z.string().optional(),
     placeholder: z.string().optional(),
@@ -50,7 +70,7 @@ export const createFieldOutputModel = z.object({
 
 export const updateFieldInputModel = z.object({
     fieldId: z.string().uuid().describe('UUID of the field to update'),
-    label: z.string().max(100).optional(),
+    label: z.string().trim().min(1, 'Label is required').max(100).optional(),
     type: fieldTypeEnum.optional(),
     description: z.string().nullable().optional(),
     placeholder: z.string().nullable().optional(),
@@ -92,8 +112,8 @@ export const submitFormInputModel = z.object({
     formId: z.string().uuid().describe('UUID of the form being submitted'),
     values: z.array(z.object({
         formFieldId: z.string().uuid().describe('UUID of the form field'),
-        value: z.string().describe('Answer value for this field'),
-    })).min(1),
+        value: z.string().max(5000, 'Answers must be at most 5000 characters').describe('Answer value for this field'),
+    })).max(200),
 })
 
 export const submitFormOutputModel = z.object({
@@ -114,3 +134,47 @@ export const getFormSubmissionsOutputModel = z.array(
         })).nullable(),
     })
 )
+
+export const moveFieldInputModel = z.object({
+    fieldId: z.string().uuid().describe('UUID of the field to move'),
+    direction: z.enum(['up', 'down']),
+})
+
+export const moveFieldOutputModel = z.object({
+    id: z.string(),
+})
+
+export const listAllSubmissionsInputModel = z.object({
+    limit: z.number().int().min(1).max(100).default(20),
+    cursor: z.number().int().min(0).nullish().describe('Offset returned as nextCursor by the previous page'),
+    formId: z.string().uuid().optional().describe('Only show responses for this form'),
+    search: z.string().max(200).optional().describe('Text to look for inside answers'),
+})
+
+export const listAllSubmissionsOutputModel = z.object({
+    items: z.array(z.object({
+        id: z.string(),
+        formId: z.string(),
+        formTitle: z.string(),
+        createdAt: z.date().nullable(),
+        answers: z.array(z.object({
+            fieldId: z.string(),
+            label: z.string(),
+            type: fieldTypeEnum,
+            value: z.string().nullable(),
+        })),
+    })),
+    nextCursor: z.number().nullable(),
+})
+
+export const getDashboardStatsInputModel = z.object({
+    days: z.number().int().min(1).max(365).default(30),
+})
+
+export const getDashboardStatsOutputModel = z.object({
+    formCount: z.number(),
+    responseCount: z.number(),
+    responsesLastWeek: z.number(),
+    latestResponseAt: z.date().nullable(),
+    series: z.array(z.object({ date: z.string(), count: z.number() })),
+})
