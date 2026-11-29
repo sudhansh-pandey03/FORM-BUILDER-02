@@ -7,7 +7,13 @@ interface CreateTRPCHttpBatchClientClientOpts {
 
 export const createTRPCHttpBatchClientClient = (opts?: CreateTRPCHttpBatchClientClientOpts) => {
   const c = opts?.enableStreaming ? httpBatchStreamLink : httpLink;
-  const apiUrl = env.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/trpc";
+  // In the browser, call this site's own "/trpc", which next.config.js forwards to the API.
+  // Same-origin requests avoid CORS and keep the auth cookie first-party.
+  // On the server (SSR) there is no origin to be relative to, so call the API directly.
+  const apiUrl =
+    typeof window !== "undefined"
+      ? "/trpc"
+      : (env.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/trpc");
 
   return c({
     url: apiUrl,
