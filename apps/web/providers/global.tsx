@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
@@ -13,8 +13,11 @@ import { env } from "~/env.js";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      // Refetch on mount / window focus once data is 30s old, so new form
+      // responses show up without a full page reload.
       refetchOnMount: true,
-      staleTime: Infinity,
+      refetchOnWindowFocus: true,
+      staleTime: 30_000,
     },
   },
 });
@@ -29,14 +32,14 @@ export const GlobalProviders: React.FC<{ children: React.ReactNode }> = ({ child
     <QueryClientProvider client={queryClient}>
       <NextThemesProvider
         attribute="class"
-        defaultTheme="light"
+        defaultTheme="system"
         enableSystem
         disableTransitionOnChange
       >
         <trpc.Provider queryClient={queryClient} client={trpcClient}>
           <GoogleOAuthProvider clientId={env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>
             {children}
-            <Toaster />
+            <Toaster richColors position="top-center" />
           </GoogleOAuthProvider>
         </trpc.Provider>
       </NextThemesProvider>

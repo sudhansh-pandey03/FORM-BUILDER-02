@@ -11,6 +11,7 @@ export const useCreateForm = () => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status
     } = trpc.form.createForm.useMutation({
         onSuccess: async () => {
@@ -26,8 +27,33 @@ export const useCreateForm = () => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status
     }
+}
+
+export const useUpdateForm = () => {
+    const utils = trpc.useUtils()
+
+    const { mutateAsync: updateFormAsync, isPending } = trpc.form.updateForm.useMutation({
+        onSuccess: async () => {
+            await utils.form.invalidate()
+        }
+    })
+
+    return { updateFormAsync, isPending }
+}
+
+export const useDeleteForm = () => {
+    const utils = trpc.useUtils()
+
+    const { mutateAsync: deleteFormAsync, isPending } = trpc.form.deleteForm.useMutation({
+        onSuccess: async () => {
+            await utils.form.invalidate()
+        }
+    })
+
+    return { deleteFormAsync, isPending }
 }
 
 export const useListForms = () => {
@@ -58,8 +84,20 @@ export const useGetFields = (formId: string) => {
     }
 }
 
-export const useCreateField = (formId: string) => {
+/** Field mutations change the public form, the editor, and response labels. */
+const useInvalidateFormData = (formId: string) => {
     const utils = trpc.useUtils()
+    return async () => {
+        await Promise.all([
+            utils.form.getFields.invalidate({ formId }),
+            utils.form.getForm.invalidate({ formId }),
+            utils.form.listAllSubmissions.invalidate(),
+        ])
+    }
+}
+
+export const useCreateField = (formId: string) => {
+    const invalidate = useInvalidateFormData(formId)
 
     const {
         mutateAsync: createFieldAsync,
@@ -69,12 +107,10 @@ export const useCreateField = (formId: string) => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status,
-    } = trpc.form.createField.useMutation({
-        onSuccess: async () => {
-            await utils.form.getFields.invalidate({ formId })
-        }
-    })
+        reset,
+    } = trpc.form.createField.useMutation({ onSuccess: invalidate })
 
     return {
         createFieldAsync,
@@ -84,12 +120,14 @@ export const useCreateField = (formId: string) => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status,
+        reset,
     }
 }
 
 export const useUpdateField = (formId: string) => {
-    const utils = trpc.useUtils()
+    const invalidate = useInvalidateFormData(formId)
 
     const {
         mutateAsync: updateFieldAsync,
@@ -99,12 +137,10 @@ export const useUpdateField = (formId: string) => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status,
-    } = trpc.form.updateField.useMutation({
-        onSuccess: async () => {
-            await utils.form.getFields.invalidate({ formId })
-        }
-    })
+        reset,
+    } = trpc.form.updateField.useMutation({ onSuccess: invalidate })
 
     return {
         updateFieldAsync,
@@ -114,12 +150,14 @@ export const useUpdateField = (formId: string) => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status,
+        reset,
     }
 }
 
 export const useDeleteField = (formId: string) => {
-    const utils = trpc.useUtils()
+    const invalidate = useInvalidateFormData(formId)
 
     const {
         mutateAsync: deleteFieldAsync,
@@ -129,12 +167,9 @@ export const useDeleteField = (formId: string) => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status,
-    } = trpc.form.deleteField.useMutation({
-        onSuccess: async () => {
-            await utils.form.getFields.invalidate({ formId })
-        }
-    })
+    } = trpc.form.deleteField.useMutation({ onSuccess: invalidate })
 
     return {
         deleteFieldAsync,
@@ -144,13 +179,22 @@ export const useDeleteField = (formId: string) => {
         isError,
         isIdle,
         isSuccess,
+        isPending,
         status,
     }
 }
 
+export const useMoveField = (formId: string) => {
+    const invalidate = useInvalidateFormData(formId)
+
+    const { mutateAsync: moveFieldAsync, isPending } = trpc.form.moveField.useMutation({ onSuccess: invalidate })
+
+    return { moveFieldAsync, isPending }
+}
+
 export const useGetForm = (formId: string) => {
     const { data: form, error, isFetched, isFetching, isLoading, status } =
-        trpc.form.getForm.useQuery({ formId })
+        trpc.form.getForm.useQuery({ formId }, { retry: false })
 
     return {
         form,
@@ -198,4 +242,30 @@ export const useSubmitForm = () => {
         isSuccess,
         status,
     }
+}
+
+/** Every response across all the user's forms, newest first, loaded page by page. */
+export const useListAllSubmissions = (filters: { formId?: string; search?: string }, opts?: { limit?: number }) => {
+    const query = trpc.form.listAllSubmissions.useInfiniteQuery(
+        { limit: opts?.limit ?? 20, formId: filters.formId, search: filters.search || undefined },
+        { getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined },
+    )
+
+    const submissions = query.data?.pages.flatMap((page) => page.items) ?? []
+
+    return {
+        submissions,
+        error: query.error,
+        isLoading: query.isLoading,
+        isFetching: query.isFetching,
+        hasNextPage: query.hasNextPage,
+        fetchNextPage: query.fetchNextPage,
+        isFetchingNextPage: query.isFetchingNextPage,
+        refetch: query.refetch,
+    }
+}
+
+export const useDashboardStats = (days = 30) => {
+    const { data: stats, error, isLoading } = trpc.form.getDashboardStats.useQuery({ days })
+    return { stats, error, isLoading }
 }

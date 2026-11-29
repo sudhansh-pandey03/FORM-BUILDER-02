@@ -1,8 +1,21 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
+import Link from "next/link";
 import { useForm, Controller, type SubmitHandler } from "react-hook-form";
-import { PlusIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { toast } from "sonner";
+import {
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowUpIcon,
+  EyeIcon,
+  InboxIcon,
+  ListPlusIcon,
+  PencilIcon,
+  PlusIcon,
+  SettingsIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -10,13 +23,15 @@ import { Label } from "~/components/ui/label";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
 } from "~/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "~/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -24,18 +39,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { useGetFields, useCreateField, useUpdateField, useDeleteField } from "~/hooks/api/form";
-
-const FIELD_TYPES = ["TEXT", "NUMBER", "EMAIL", "YES_NO", "PASSWORD"] as const;
-type FieldType = (typeof FIELD_TYPES)[number];
-
-const FIELD_TYPE_LABELS: Record<FieldType, string> = {
-  TEXT: "Text",
-  NUMBER: "Number",
-  EMAIL: "Email",
-  YES_NO: "Yes / No",
-  PASSWORD: "Password",
-};
+import { PageHeader } from "~/components/page-header";
+import { ConfirmDialog } from "~/components/confirm-dialog";
+import { FormDetailsDialog } from "~/components/form-details-dialog";
+import { ShareFormButton } from "~/components/share-form-button";
+import {
+  useGetFields,
+  useCreateField,
+  useUpdateField,
+  useDeleteField,
+  useMoveField,
+  useGetForm,
+  useUpdateForm,
+} from "~/hooks/api/form";
+import { FIELD_TYPES, FIELD_TYPE_LABELS, type FieldType } from "~/lib/form-helpers";
 
 type FieldFormValues = {
   label: string;
@@ -66,24 +83,24 @@ const DEFAULT_VALUES: FieldFormValues = {
 
 function FieldForm({
   onSubmit,
-  isSubmitting,
   defaultValues,
   onCancel,
   submitLabel,
 }: {
   onSubmit: SubmitHandler<FieldFormValues>;
-  isSubmitting: boolean;
   defaultValues: FieldFormValues;
   onCancel: () => void;
   submitLabel: string;
 }) {
-  const { register, handleSubmit, control, watch, reset } = useForm<FieldFormValues>({
-    defaultValues,
-  });
-
-  useEffect(() => {
-    reset(defaultValues);
-  }, [defaultValues, reset]);
+  const {
+    register,
+    handleSubmit,
+    control,
+    watch,
+    formState: { isSubmitting, errors },
+  } = useForm<FieldFormValues>({ defaultValues });
+  // No reset-on-props effect: the dialog unmounts this form when closed, so it
+  // always starts fresh, and a background refetch can't wipe what's being typed.
 
   const type = watch("type");
   const hasPlaceholder = type !== "YES_NO";
@@ -91,17 +108,23 @@ function FieldForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="label">Label</FieldLabel>
+        <Field data-invalid={!!errors.label}>
+          <FieldLabel htmlFor="label">Question</FieldLabel>
           <Input
             id="label"
-            placeholder="e.g. Full Name"
-            {...register("label", { required: true, maxLength: 100 })}
+            autoFocus
+            placeholder="e.g. What is your full name?"
+            aria-invalid={!!errors.label}
+            {...register("label", {
+              validate: (v) => v.trim().length > 0 || "Question is required",
+              maxLength: { value: 100, message: "Must be at most 100 characters" },
+            })}
           />
+          {errors.label && <FieldError>{errors.label.message}</FieldError>}
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="type">Type</FieldLabel>
+          <FieldLabel htmlFor="type">Answer type</FieldLabel>
           <Controller
             name="type"
             control={control}
@@ -123,10 +146,10 @@ function FieldForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="description">Description</FieldLabel>
+          <FieldLabel htmlFor="description">Help text</FieldLabel>
           <Textarea
             id="description"
-            placeholder="Helper text shown below the field (optional)"
+            placeholder="Shown below the question (optional)"
             {...register("description")}
           />
         </Field>
@@ -136,7 +159,7 @@ function FieldForm({
             <FieldLabel htmlFor="placeholder">Placeholder</FieldLabel>
             <Input
               id="placeholder"
-              placeholder="e.g. Enter your name"
+              placeholder="e.g. Jane Doe"
               {...register("placeholder")}
             />
           </Field>
@@ -147,17 +170,17 @@ function FieldForm({
             name="isRequired"
             control={control}
             render={({ field }) => (
-              <Checkbox id="isRequired" checked={field.value} onCheckedChange={field.onChange} />
+              <Checkbox id="isRequired" checked={field.value} onCheckedChange={(c) => field.onChange(c === true)} />
             )}
           />
           <Label htmlFor="isRequired" className="text-sm font-medium">
-            Required field
+            Required — people must answer this question
           </Label>
         </div>
       </FieldGroup>
 
       <DialogFooter className="mt-6">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" disabled={isSubmitting} onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={isSubmitting}>
@@ -169,108 +192,217 @@ function FieldForm({
 }
 
 export default function FormBuilderPage({ params }: { params: Promise<{ id: string }> }) {
-  // TODO: Debug this line
   const { id: formId } = use(params);
 
-  const { fields, isLoading } = useGetFields(formId);
-  const { createFieldAsync, isError: isCreateError, error: createError } = useCreateField(formId);
+  const { form } = useGetForm(formId);
+  const { fields, isLoading, error: fieldsError } = useGetFields(formId);
+  const { createFieldAsync } = useCreateField(formId);
   const { updateFieldAsync } = useUpdateField(formId);
   const { deleteFieldAsync } = useDeleteField(formId);
+  const { moveFieldAsync, isPending: isMoving } = useMoveField(formId);
+  const { updateFormAsync } = useUpdateForm();
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [editingField, setEditingField] = useState<FieldRow | null>(null);
+  const [deletingField, setDeletingField] = useState<FieldRow | null>(null);
 
   const handleCreate: SubmitHandler<FieldFormValues> = async (values) => {
-    await createFieldAsync({
-      formId,
-      label: values.label,
-      type: values.type,
-      description: values.description || undefined,
-      placeholder: values.placeholder || undefined,
-      isRequired: values.isRequired,
-    });
-    setCreateOpen(false);
+    try {
+      await createFieldAsync({
+        formId,
+        label: values.label.trim(),
+        type: values.type,
+        description: values.description.trim() || undefined,
+        placeholder: values.type === "YES_NO" ? undefined : values.placeholder.trim() || undefined,
+        isRequired: values.isRequired,
+      });
+      setCreateOpen(false);
+      toast.success("Question added");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not add the question");
+    }
   };
 
   const handleUpdate: SubmitHandler<FieldFormValues> = async (values) => {
     if (!editingField) return;
-    await updateFieldAsync({
-      fieldId: editingField.id,
-      label: values.label,
-      type: values.type,
-      description: values.description || null,
-      placeholder: values.placeholder || null,
-      isRequired: values.isRequired,
-    });
-    setEditingField(null);
+    try {
+      await updateFieldAsync({
+        fieldId: editingField.id,
+        label: values.label.trim(),
+        type: values.type,
+        description: values.description.trim() || null,
+        placeholder: values.type === "YES_NO" ? null : values.placeholder.trim() || null,
+        isRequired: values.isRequired,
+      });
+      setEditingField(null);
+      toast.success("Question updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update the question");
+    }
   };
 
-  const handleDelete = async (fieldId: string) => {
-    await deleteFieldAsync({ fieldId });
+  const handleDelete = async () => {
+    if (!deletingField) return;
+    try {
+      await deleteFieldAsync({ fieldId: deletingField.id });
+      toast.success("Question deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not delete the question");
+      throw err;
+    }
   };
 
-  return (
-    <div className="p-6 flex flex-col gap-6 max-w-2xl">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Form Builder</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <PlusIcon className="size-4" />
-          Add Field
+  const handleMove = async (fieldId: string, direction: "up" | "down") => {
+    try {
+      await moveFieldAsync({ fieldId, direction });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not reorder");
+    }
+  };
+
+  if (fieldsError?.data?.code === "NOT_FOUND") {
+    return (
+      <div className="flex flex-col items-center gap-3 p-16 text-center">
+        <h1 className="text-xl font-semibold">Form not found</h1>
+        <p className="text-sm text-muted-foreground">It may have been deleted, or it belongs to another account.</p>
+        <Button asChild variant="outline">
+          <Link href="/dashboard/forms">Back to forms</Link>
         </Button>
       </div>
+    );
+  }
+
+  const fieldCount = fields?.length ?? 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
+      <PageHeader
+        title={form?.title ?? <Skeleton className="h-8 w-56" />}
+        description={form?.description || "Add the questions people will answer."}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setDetailsOpen(true)} disabled={!form}>
+              <SettingsIcon className="size-4" />
+              Rename
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a href={`/form/${formId}`} target="_blank" rel="noopener noreferrer">
+                <EyeIcon className="size-4" />
+                Preview
+              </a>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/dashboard/forms/${formId}/submissions`}>
+                <InboxIcon className="size-4" />
+                Responses
+              </Link>
+            </Button>
+            {form && <ShareFormButton formId={formId} title={form.title} variant="default" />}
+          </>
+        }
+      >
+        <Link
+          href="/dashboard/forms"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeftIcon className="size-3" />
+          All forms
+        </Link>
+      </PageHeader>
 
       <div className="flex flex-col gap-3">
         {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading fields...</p>
-        ) : !fields || fields.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            No fields yet. Add your first field.
+          Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-lg" />)
+        ) : fieldCount === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <ListPlusIcon className="size-6" />
+            </span>
+            <div className="space-y-1">
+              <h2 className="font-semibold">No questions yet</h2>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                Add your first question. People can only submit the form once it has at least one.
+              </p>
+            </div>
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon className="size-4" />
+              Add question
+            </Button>
           </div>
         ) : (
-          fields.map((field) => (
-            <div
-              key={field.id}
-              className="flex items-start justify-between gap-4 rounded-lg border bg-card p-4"
-            >
-              <div className="flex flex-col gap-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium text-sm">{field.label}</span>
-                  <Badge variant="outline" className="text-xs">
-                    {FIELD_TYPE_LABELS[field.type as FieldType]}
-                  </Badge>
-                  {field.isRequired && (
-                    <Badge variant="secondary" className="text-xs">
-                      Required
+          <>
+            {fields!.map((field, i) => (
+              <div
+                key={field.id}
+                className="group flex items-start gap-3 rounded-lg border bg-card p-4 shadow-xs transition-colors hover:border-primary/40"
+              >
+                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums text-muted-foreground">
+                  {i + 1}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">
+                      {field.label}
+                      {field.isRequired && <span className="ml-0.5 text-destructive">*</span>}
+                    </span>
+                    <Badge variant="outline" className="text-xs">
+                      {FIELD_TYPE_LABELS[field.type as FieldType]}
                     </Badge>
+                    {field.isRequired && (
+                      <Badge variant="secondary" className="text-xs">
+                        Required
+                      </Badge>
+                    )}
+                  </div>
+                  {field.description && (
+                    <p className="text-xs text-muted-foreground line-clamp-2">{field.description}</p>
+                  )}
+                  {field.placeholder && (
+                    <p className="text-xs text-muted-foreground/70 italic truncate">“{field.placeholder}”</p>
                   )}
                 </div>
-                {field.description && (
-                  <p className="text-xs text-muted-foreground truncate">{field.description}</p>
-                )}
-                <p className="text-xs text-muted-foreground/60 font-mono">{field.labelKey}</p>
-              </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setEditingField(field as FieldRow)}
-                >
-                  <PencilIcon className="size-4" />
-                  <span className="sr-only">Edit {field.label}</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => handleDelete(field.id)}
-                >
-                  <Trash2Icon className="size-4" />
-                  <span className="sr-only">Delete {field.label}</span>
-                </Button>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={i === 0 || isMoving}
+                    onClick={() => handleMove(field.id, "up")}
+                  >
+                    <ArrowUpIcon className="size-4" />
+                    <span className="sr-only">Move {field.label} up</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={i === fieldCount - 1 || isMoving}
+                    onClick={() => handleMove(field.id, "down")}
+                  >
+                    <ArrowDownIcon className="size-4" />
+                    <span className="sr-only">Move {field.label} down</span>
+                  </Button>
+                  <Button variant="ghost" size="icon-sm" onClick={() => setEditingField(field as FieldRow)}>
+                    <PencilIcon className="size-4" />
+                    <span className="sr-only">Edit {field.label}</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeletingField(field as FieldRow)}
+                  >
+                    <Trash2Icon className="size-4" />
+                    <span className="sr-only">Delete {field.label}</span>
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))
+            ))}
+            <Button variant="outline" className="border-dashed" onClick={() => setCreateOpen(true)}>
+              <PlusIcon className="size-4" />
+              Add question
+            </Button>
+          </>
         )}
       </div>
 
@@ -278,15 +410,14 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add field</DialogTitle>
+            <DialogTitle>Add question</DialogTitle>
+            <DialogDescription>It will be added to the end of the form.</DialogDescription>
           </DialogHeader>
-          {isCreateError && <p className="text-sm text-destructive">{createError?.message}</p>}
           <FieldForm
             defaultValues={DEFAULT_VALUES}
             onSubmit={handleCreate}
-            isSubmitting={false}
             onCancel={() => setCreateOpen(false)}
-            submitLabel="Add Field"
+            submitLabel="Add question"
           />
         </DialogContent>
       </Dialog>
@@ -300,7 +431,8 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit field</DialogTitle>
+            <DialogTitle>Edit question</DialogTitle>
+            <DialogDescription>Changes apply to the live form straight away.</DialogDescription>
           </DialogHeader>
           {editingField && (
             <FieldForm
@@ -312,13 +444,42 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
                 isRequired: editingField.isRequired,
               }}
               onSubmit={handleUpdate}
-              isSubmitting={false}
               onCancel={() => setEditingField(null)}
-              submitLabel="Save Changes"
+              submitLabel="Save changes"
             />
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deletingField}
+        onOpenChange={(o) => !o && setDeletingField(null)}
+        title="Delete this question?"
+        description={
+          <>
+            “{deletingField?.label}” will be removed from the form. Answers already collected for it are kept and
+            shown as “Deleted question” in Responses.
+          </>
+        }
+        confirmLabel="Delete question"
+        onConfirm={handleDelete}
+      />
+
+      <FormDetailsDialog
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        mode="edit"
+        defaultValues={{ title: form?.title ?? "", description: form?.description ?? "" }}
+        onSubmit={async (values) => {
+          try {
+            await updateFormAsync({ formId, title: values.title, description: values.description || null });
+            setDetailsOpen(false);
+            toast.success("Form updated");
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Could not update the form");
+          }
+        }}
+      />
     </div>
   );
 }

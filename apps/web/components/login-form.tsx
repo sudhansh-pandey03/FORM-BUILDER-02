@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,7 @@ import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { useSignIn, useLoginWithGoogle } from "~/hooks/api/auth";
 
@@ -78,18 +78,12 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
                 />
               </Field>
               <Field>
-                <div className="flex items-center">
-                  <FieldLabel htmlFor="password">Password</FieldLabel><a
-                  href="#"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
-                  >
-                    Forgot your password?
-                  </a>
-                </div>
+                <FieldLabel htmlFor="password">Password</FieldLabel>
                 <Input
                   id="password"
                   type="password"
                   required
+                  autoComplete="current-password"
                   {...register("password", { required: true })}
                 />
               </Field>
@@ -97,6 +91,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? "Logging in..." : "Login"}
                 </Button>
+                <FieldSeparator>Or continue with</FieldSeparator>
                 <div className="flex justify-center">
                   <GoogleLogin
                     onSuccess={handleGoogleSuccess}
