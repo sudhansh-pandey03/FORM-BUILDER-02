@@ -33,3 +33,18 @@ export const deleteFormInput = z.object({
 })
 
 export type DeleteFormInputType = z.infer<typeof deleteFormInput>
+
+export const createFormWithFieldsInput = z.object({
+    title: z.string().trim().min(1, 'Title is required').max(55),
+    description: z.string().max(300).optional(),
+    createdBy: z.string().uuid(),
+    fields: z.array(z.object({
+        label: z.string().trim().min(1).max(100),
+        type: z.enum(['TEXT', 'NUMBER', 'EMAIL', 'YES_NO', 'PASSWORD']),
+        isRequired: z.boolean(),
+        description: z.string().max(500).nullable().optional(),
+        placeholder: z.string().max(200).nullable().optional(),
+    })).max(50),
+})
+
+export type CreateFormWithFieldsInputType = z.infer<typeof createFormWithFieldsInput>

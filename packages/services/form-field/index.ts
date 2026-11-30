@@ -9,7 +9,7 @@ import {
 } from './model'
 import { ServiceError } from '../errors'
 
-function toLabelKey(label: string): string {
+export function toLabelKey(label: string): string {
     return label
         .toLowerCase()
         .trim()
