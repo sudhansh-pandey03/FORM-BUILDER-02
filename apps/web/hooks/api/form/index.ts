@@ -269,3 +269,26 @@ export const useDashboardStats = (days = 30) => {
     const { data: stats, error, isLoading } = trpc.form.getDashboardStats.useQuery({ days })
     return { stats, error, isLoading }
 }
+
+/** Starts AI form generation; returns a job id to poll with useAiFormJob. */
+export const useGenerateFormWithAI = () => {
+    const { mutateAsync: generateFormWithAIAsync, isPending, reset } = trpc.form.generateWithAI.useMutation()
+    return { generateFormWithAIAsync, isPending, reset }
+}
+
+/** Polls an AI generation job every 1.5s until it completes or fails. */
+export const useAiFormJob = (jobId: string | null) => {
+    const { data: job, error } = trpc.form.getAiFormJob.useQuery(
+        { jobId: jobId ?? "00000000-0000-4000-8000-000000000000" },
+        {
+            enabled: !!jobId,
+            refetchInterval: (query) => {
+                const status = query.state.data?.status
+                return status === "COMPLETED" || status === "FAILED" ? false : 1500
+            },
+            refetchOnWindowFocus: false,
+            staleTime: 0,
+        },
+    )
+    return { job: jobId ? job : undefined, error }
+}

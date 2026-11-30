@@ -1,0 +1,21 @@
+{
+  "name": "@repo/ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI features: NVIDIA NIM client, AI form generation, and Inngest workflows",
+  "scripts": {
+    "check-types": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^22.15.3",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@repo/database": "workspace:*",
+    "@repo/services": "workspace:*",
+    "inngest": "^4.27.0",
+    "zod": "^4.3.5"
+  }
+}

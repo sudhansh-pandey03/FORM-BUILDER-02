@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowRightIcon, ClipboardListIcon, InboxIcon, PlusIcon, SparklesIcon, TimerIcon } from "lucide-react"
+import { ArrowRightIcon, ClipboardListIcon, InboxIcon, PlusIcon, SparklesIcon, TimerIcon, WandSparklesIcon } from "lucide-react"
 
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "~/components/ui/card"
@@ -57,12 +57,20 @@ export default function DashboardPage() {
         title={firstName ? `Welcome back, ${firstName}` : "Dashboard"}
         description="Here's how your forms are doing."
         actions={
+          <>
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/forms?ai=1">
+              <WandSparklesIcon className="size-4 text-primary" />
+              Create with AI
+            </Link>
+          </Button>
           <Button asChild>
             <Link href="/dashboard/forms?new=1">
               <PlusIcon className="size-4" />
               New form
             </Link>
           </Button>
+          </>
         }
       />
 

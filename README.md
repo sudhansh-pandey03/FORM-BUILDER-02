@@ -65,6 +65,46 @@ pnpm dev
 | `pnpm db:generate` | Generate a migration after changing `packages/database/models` |
 | `pnpm db:migrate` | Apply migrations |
 
+## Create a form with AI
+
+Describe a form in plain language ("a customer review form for my café") and it is generated for you,
+then opened in the editor to review. All AI code lives in **`packages/ai`** (`@repo/ai`):
+
+| Path | What it is |
+|---|---|
+| `packages/ai/nim/client.ts` | Client for NVIDIA NIM's hosted, OpenAI-compatible chat API |
+| `packages/ai/form-generator/` | Prompt, plus strict parsing/cleanup of the model's reply into a valid form |
+| `packages/ai/jobs/` | `ai_form_jobs` table access (status of each generation) |
+| `packages/ai/inngest/` | Inngest client, events and workflows (served by the API at `/api/inngest`) |
+
+Flow: `form.generateWithAI` saves a job and sends the `ai/form.generate.requested` event → the
+`generate-form-with-ai` Inngest workflow loads the job, calls NVIDIA NIM (retried on rate limits/outages),
+saves the form and its questions in one transaction, and marks the job done → the web app polls
+`form.getAiFormJob` and opens the new form. Limited to 10 generations per user per hour.
+
+### Running it locally
+
+```sh
+# apps/api/.env
+NVIDIA_API_KEY=nvapi-...          # from build.nvidia.com
+INNGEST_DEV=1                     # use the local Inngest Dev Server
+
+pnpm dev            # web + API
+pnpm dev:inngest    # Inngest Dev Server → http://localhost:8288 (see every run and step)
+```
+
+### Production
+
+Set on the server that runs the API:
+
+| Variable | Notes |
+|---|---|
+| `NVIDIA_API_KEY` | Required for AI generation (the button reports "not set up" without it) |
+| `NVIDIA_MODEL` | Optional, default `nvidia/nemotron-3.5-lightning-30b-a3b`. Any chat model your key can use — list them with `GET https://integrate.api.nvidia.com/v1/models` |
+| `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY` | From app.inngest.com; then sync your app at `https://<your-api>/api/inngest` |
+
+Apply the `ai_form_jobs` migration with `pnpm db:migrate`.
+
 ## How it works
 
 - **Auth** — email/password (scrypt-hashed) or Google. A signed JWT is stored in an httpOnly

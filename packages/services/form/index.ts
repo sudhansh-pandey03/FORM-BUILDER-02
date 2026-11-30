@@ -3,12 +3,14 @@ import { formsTable } from '@repo/database/models/form'
 import { formFieldsTable } from '@repo/database/models/form-field'
 import { formSubmissionTable } from '@repo/database/models/form-submission'
 import { ServiceError } from '../errors'
+import { toLabelKey } from '../form-field'
 import {
     type CreateFormInputType, createFormInput,
     type ListFormsByUserIdInputType, listFormsByUserIdInput,
     type GetFormByIdInputType, getFormByIdInput,
     type UpdateFormInputType, updateFormInput,
     type DeleteFormInputType, deleteFormInput,
+    type CreateFormWithFieldsInputType, createFormWithFieldsInput,
 } from './model'
 
 class FormService {
@@ -36,6 +38,35 @@ class FormService {
         if (!result || result.length === 0 || !result[0]?.id) throw new Error(`Something went wrong while creating the form`)
 
         return { id: result[0].id }
+    }
+
+    /**
+     * Creates a form and all of its questions in one transaction, so a form is never
+     * left half-created. Used by AI generation; inputs are validated by the same rules
+     * as manually created forms.
+     */
+    public async createFormWithFields(payload: CreateFormWithFieldsInputType) {
+        const { title, description, createdBy, fields } = await createFormWithFieldsInput.parseAsync(payload)
+
+        return db.transaction(async (tx) => {
+            const [form] = await tx.insert(formsTable).values({ title, description, createdBy }).returning({ id: formsTable.id })
+            if (!form) throw new Error('Something went wrong while creating the form')
+
+            if (fields.length > 0) {
+                await tx.insert(formFieldsTable).values(fields.map((field, i) => ({
+                    formId: form.id,
+                    label: field.label,
+                    labelKey: toLabelKey(field.label),
+                    type: field.type,
+                    description: field.description ?? null,
+                    placeholder: field.placeholder ?? null,
+                    isRequired: field.isRequired,
+                    index: (i + 1).toFixed(2),
+                })))
+            }
+
+            return { id: form.id }
+        })
     }
 
     public async updateForm(payload: UpdateFormInputType) {

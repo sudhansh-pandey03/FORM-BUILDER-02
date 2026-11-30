@@ -1,4 +1,4 @@
-﻿import express from "express";
+import express from "express";
 import { logger } from "@repo/logger";
 import cors from "cors";
 
@@ -6,6 +6,8 @@ import * as trpcExpress from "@trpc/server/adapters/express";
 import { generateOpenApiDocument, createOpenApiExpressMiddleware } from "trpc-to-openapi";
 // import { apiReference } from "@scalar/express-api-reference";
 import cookieParser from 'cookie-parser'
+import { serve as serveInngest } from "inngest/express";
+import { inngest, functions as inngestFunctions } from "@repo/ai/inngest";
 
 import { serverRouter, createContext } from "@repo/trpc/server";
 
@@ -47,7 +49,8 @@ app.use(
 
 app.use(cookieParser())
 
-app.use(express.json());
+// Inngest sends step state in request bodies, which can exceed the 100kb default.
+app.use(express.json({ limit: "4mb" }));
 
 app.get("/", (req, res) => {
   return res.json({ message: "Form Builder API is up and running" });
@@ -64,6 +67,9 @@ app.get("/openapi.json", (req, res) => {
 
 logger.debug(`docs: ${env.BASE_URL}/docs`);
 // app.use("/docs", apiReference({ url: "/openapi.json" }));
+
+// Inngest calls this endpoint to run workflows (must be registered before the "/api" REST handler).
+app.use("/api/inngest", serveInngest({ client: inngest, functions: inngestFunctions }));
 
 app.use(
   "/api",

@@ -178,3 +178,25 @@ export const getDashboardStatsOutputModel = z.object({
     latestResponseAt: z.date().nullable(),
     series: z.array(z.object({ date: z.string(), count: z.number() })),
 })
+
+export const generateWithAiInputModel = z.object({
+    prompt: z.string().trim()
+        .min(5, 'Describe the form you want in a few words')
+        .max(1000, 'Keep the description under 1000 characters')
+        .describe('What the form is for, in plain language'),
+})
+
+export const generateWithAiOutputModel = z.object({
+    jobId: z.string().describe('Poll getAiFormJob with this id'),
+})
+
+export const getAiFormJobInputModel = z.object({
+    jobId: z.string().uuid(),
+})
+
+export const getAiFormJobOutputModel = z.object({
+    id: z.string(),
+    status: z.enum(['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED']),
+    formId: z.string().nullable(),
+    error: z.string().nullable(),
+})

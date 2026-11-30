@@ -2,7 +2,7 @@ import { defineConfig } from "tsup";
 
 export default defineConfig({
   entry: ["./src/index.ts"],
-  noExternal: ["@repo/logger", "@repo/trpc", "@repo/services", "@teachyst"],
+  noExternal: ["@repo/logger", "@repo/trpc", "@repo/services", "@repo/ai", "@teachyst"],
   splitting: false,
   bundle: true,
   outDir: "./dist",

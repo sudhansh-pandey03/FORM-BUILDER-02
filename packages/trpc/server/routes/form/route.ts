@@ -2,6 +2,10 @@ import { z } from "zod";
 import { authenticatedProcedure, publicProcedure, router } from "../../trpc";
 import { generatePath } from "../../utils/path-generator";
 import { formService, formFieldService, formSubmissionService } from "../../services";
+import { ServiceError } from "@repo/services/errors";
+import { inngest, aiFormGenerateRequested } from "@repo/ai/inngest";
+import { aiFormJobService } from "@repo/ai/jobs";
+import { isAiFormGenerationEnabled } from "@repo/ai/form-generator";
 import {
     createFormInputModel, createFormOutputModel, listFormsOutputModel,
     updateFormInputModel, updateFormOutputModel,
@@ -16,7 +20,12 @@ import {
     getFormSubmissionsInputModel, getFormSubmissionsOutputModel,
     listAllSubmissionsInputModel, listAllSubmissionsOutputModel,
     getDashboardStatsInputModel, getDashboardStatsOutputModel,
+    generateWithAiInputModel, generateWithAiOutputModel,
+    getAiFormJobInputModel, getAiFormJobOutputModel,
 } from "./model";
+
+/** Per-user cap on AI generations, counted from the jobs table so it holds across servers/restarts. */
+const AI_GENERATIONS_PER_HOUR = 10
 
 const TAGS = ["Form"];
 const getPath = generatePath("/form");
@@ -239,5 +248,53 @@ export const formRouter = router({
         .output(getDashboardStatsOutputModel)
         .query(async ({ input, ctx }) => {
             return formService.getDashboardStats({ userId: ctx.user.id, days: input.days })
+        }),
+
+    // Starts AI form generation. Returns immediately; an Inngest workflow does the work.
+    generateWithAI: authenticatedProcedure.meta({
+        openapi: {
+            method: 'POST',
+            path: getPath('/generateWithAI'),
+            tags: TAGS,
+            protect: true,
+        }
+    })
+        .input(generateWithAiInputModel)
+        .output(generateWithAiOutputModel)
+        .mutation(async ({ input, ctx }) => {
+            if (!isAiFormGenerationEnabled()) {
+                throw new ServiceError('SERVICE_UNAVAILABLE', "AI form generation isn't set up on this server yet")
+            }
+
+            const recent = await aiFormJobService.countSince(ctx.user.id, new Date(Date.now() - 60 * 60 * 1000))
+            if (recent >= AI_GENERATIONS_PER_HOUR) {
+                throw new ServiceError('TOO_MANY_REQUESTS', `You can generate up to ${AI_GENERATIONS_PER_HOUR} forms per hour. Please try again later.`)
+            }
+
+            const job = await aiFormJobService.create({ userId: ctx.user.id, prompt: input.prompt })
+            try {
+                // The event id makes retries of this send idempotent.
+                await inngest.send({ ...aiFormGenerateRequested.create({ jobId: job.id }), id: `ai-form-${job.id}` })
+            } catch (err) {
+                await aiFormJobService.markFailed(job.id, "Couldn't start the AI workflow. Please try again.")
+                throw err
+            }
+            return { jobId: job.id }
+        }),
+
+    getAiFormJob: authenticatedProcedure.meta({
+        openapi: {
+            method: 'GET',
+            path: getPath('/getAiFormJob'),
+            tags: TAGS,
+            protect: true,
+        }
+    })
+        .input(getAiFormJobInputModel)
+        .output(getAiFormJobOutputModel)
+        .query(async ({ input, ctx }) => {
+            const job = await aiFormJobService.getForUser(input.jobId, ctx.user.id)
+            if (!job) throw new ServiceError('NOT_FOUND', 'Job not found')
+            return { id: job.id, status: job.status, formId: job.formId, error: job.error }
         }),
 })

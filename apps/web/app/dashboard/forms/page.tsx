@@ -12,6 +12,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  SparklesIcon,
   Trash2Icon,
 } from "lucide-react";
 
@@ -30,6 +31,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { PageHeader } from "~/components/page-header";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { FormDetailsDialog } from "~/components/form-details-dialog";
+import { AiFormDialog } from "~/components/ai-form-dialog";
 import { ShareFormButton } from "~/components/share-form-button";
 import { useCreateForm, useDeleteForm, useListForms, useUpdateForm } from "~/hooks/api/form";
 import { formatDate, formatRelative } from "~/lib/form-helpers";
@@ -41,6 +43,7 @@ function FormsPageContent() {
   const searchParams = useSearchParams();
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [editing, setEditing] = useState<FormRow | null>(null);
   const [deleting, setDeleting] = useState<FormRow | null>(null);
   const [query, setQuery] = useState("");
@@ -50,10 +53,13 @@ function FormsPageContent() {
   const { updateFormAsync } = useUpdateForm();
   const { deleteFormAsync } = useDeleteForm();
 
-  // "New form" links elsewhere in the app open this page with ?new=1.
+  // "New form" / "Create with AI" links elsewhere in the app open this page with ?new=1 / ?ai=1.
   useEffect(() => {
     if (searchParams.get("new") === "1") {
       setCreateOpen(true);
+      router.replace("/dashboard/forms");
+    } else if (searchParams.get("ai") === "1") {
+      setAiOpen(true);
       router.replace("/dashboard/forms");
     }
   }, [searchParams, router]);
@@ -102,10 +108,16 @@ function FormsPageContent() {
         title="Forms"
         description="Create forms, share the link, and every response is saved for you."
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon className="size-4" />
-            New form
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setAiOpen(true)}>
+              <SparklesIcon className="size-4 text-primary" />
+              Create with AI
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon className="size-4" />
+              New form
+            </Button>
+          </>
         }
       />
 
@@ -139,10 +151,16 @@ function FormsPageContent() {
               Add questions, share the link on WhatsApp or email, and watch responses come in.
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
-            <PlusIcon className="size-4" />
-            New form
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => setAiOpen(true)}>
+              <SparklesIcon className="size-4" />
+              Create with AI
+            </Button>
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+              <PlusIcon className="size-4" />
+              Start from scratch
+            </Button>
+          </div>
         </div>
       ) : filtered.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">No forms match “{query}”.</p>
@@ -216,6 +234,8 @@ function FormsPageContent() {
       )}
 
       <FormDetailsDialog open={createOpen} onOpenChange={setCreateOpen} mode="create" onSubmit={handleCreate} />
+
+      <AiFormDialog open={aiOpen} onOpenChange={setAiOpen} />
 
       <FormDetailsDialog
         open={!!editing}

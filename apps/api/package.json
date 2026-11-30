@@ -18,6 +18,7 @@
     "dotenv-cli": "^11.0.0"
   },
   "dependencies": {
+    "@repo/ai": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/trpc": "workspace:*",
     "@scalar/express-api-reference": "^0.8.30",
@@ -28,6 +29,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
+    "inngest": "^4.27.0",
     "trpc-to-openapi": "^3.1.0",
     "tsup": "^8.5.1",
     "tsx": "^4.21.0",

@@ -1,4 +1,6 @@
-export type ServiceErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
+export type ServiceErrorCode =
+    | 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
+    | 'TOO_MANY_REQUESTS' | 'SERVICE_UNAVAILABLE'
 
 /**
  * An expected, user-facing failure raised by a service.
