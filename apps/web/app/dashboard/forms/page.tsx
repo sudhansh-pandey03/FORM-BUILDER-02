@@ -35,6 +35,7 @@ import { AiFormDialog } from "~/components/ai-form-dialog";
 import { ShareFormButton } from "~/components/share-form-button";
 import { useCreateForm, useDeleteForm, useListForms, useUpdateForm } from "~/hooks/api/form";
 import { formatDate, formatRelative } from "~/lib/form-helpers";
+import { getFormTheme, type FormThemeId } from "~/lib/form-themes";
 
 type FormRow = NonNullable<ReturnType<typeof useListForms>["forms"]>[number];
 
@@ -69,9 +70,13 @@ function FormsPageContent() {
     return !q || f.title.toLowerCase().includes(q) || (f.description ?? "").toLowerCase().includes(q);
   });
 
-  const handleCreate = async (values: { title: string; description: string }) => {
+  const handleCreate = async (values: { title: string; description: string; theme: FormThemeId }) => {
     try {
-      const { id } = await createFormAsync({ title: values.title, description: values.description || undefined });
+      const { id } = await createFormAsync({
+        title: values.title,
+        description: values.description || undefined,
+        theme: values.theme,
+      });
       setCreateOpen(false);
       toast.success("Form created — now add some questions");
       router.push(`/dashboard/forms/${id}`);
@@ -209,6 +214,14 @@ function FormsPageContent() {
                 <Badge variant={form.responseCount > 0 ? "default" : "secondary"} className="tabular-nums">
                   {form.responseCount} response{form.responseCount === 1 ? "" : "s"}
                 </Badge>
+                <span className="inline-flex items-center gap-1" title="Theme">
+                  <span
+                    className="size-2.5 rounded-full border"
+                    style={{ background: getFormTheme(form.theme).colors.primary }}
+                    aria-hidden
+                  />
+                  {getFormTheme(form.theme).name}
+                </span>
                 <span>
                   {form.lastResponseAt ? `Last ${formatRelative(form.lastResponseAt)}` : `Created ${formatDate(form.createdAt)}`}
                 </span>
@@ -241,7 +254,11 @@ function FormsPageContent() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         mode="edit"
-        defaultValues={{ title: editing?.title ?? "", description: editing?.description ?? "" }}
+        defaultValues={{
+          title: editing?.title ?? "",
+          description: editing?.description ?? "",
+          theme: getFormTheme(editing?.theme).id,
+        }}
         onSubmit={handleUpdate}
       />
 

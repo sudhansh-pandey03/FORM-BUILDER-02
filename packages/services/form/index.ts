@@ -12,6 +12,12 @@ import {
     type DeleteFormInputType, deleteFormInput,
     type CreateFormWithFieldsInputType, createFormWithFieldsInput,
 } from './model'
+import { FORM_THEME_IDS, DEFAULT_FORM_THEME, type FormThemeId } from './themes'
+
+/** A theme id read from the database; unknown values (e.g. a removed theme) fall back to the default. */
+export function toFormThemeId(value: string | null | undefined): FormThemeId {
+    return (FORM_THEME_IDS as readonly string[]).includes(value ?? '') ? (value as FormThemeId) : DEFAULT_FORM_THEME
+}
 
 class FormService {
 
@@ -29,9 +35,9 @@ class FormService {
     }
 
     public async createForm(payload: CreateFormInputType) {
-        const { title, description, createdBy } = await createFormInput.parseAsync(payload)
+        const { title, description, createdBy, theme } = await createFormInput.parseAsync(payload)
 
-        const result = await db.insert(formsTable).values({ title, description, createdBy }).returning({
+        const result = await db.insert(formsTable).values({ title, description, createdBy, theme }).returning({
             id: formsTable.id,
         })
 
@@ -46,10 +52,10 @@ class FormService {
      * as manually created forms.
      */
     public async createFormWithFields(payload: CreateFormWithFieldsInputType) {
-        const { title, description, createdBy, fields } = await createFormWithFieldsInput.parseAsync(payload)
+        const { title, description, createdBy, theme, fields } = await createFormWithFieldsInput.parseAsync(payload)
 
         return db.transaction(async (tx) => {
-            const [form] = await tx.insert(formsTable).values({ title, description, createdBy }).returning({ id: formsTable.id })
+            const [form] = await tx.insert(formsTable).values({ title, description, createdBy, theme }).returning({ id: formsTable.id })
             if (!form) throw new Error('Something went wrong while creating the form')
 
             if (fields.length > 0) {
@@ -70,11 +76,12 @@ class FormService {
     }
 
     public async updateForm(payload: UpdateFormInputType) {
-        const { formId, title, description } = await updateFormInput.parseAsync(payload)
+        const { formId, title, description, theme } = await updateFormInput.parseAsync(payload)
 
         const patch: Partial<typeof formsTable.$inferInsert> = {}
         if (title !== undefined) patch.title = title
         if (description !== undefined) patch.description = description || null
+        if (theme !== undefined) patch.theme = theme
 
         if (Object.keys(patch).length === 0) throw new ServiceError('BAD_REQUEST', 'Nothing to update')
 
@@ -102,6 +109,7 @@ class FormService {
             id: formsTable.id,
             title: formsTable.title,
             description: formsTable.description,
+            theme: formsTable.theme,
             createdAt: formsTable.createdAt,
             updatedAt: formsTable.updatedAt,
             responseCount: count(formSubmissionTable.id),
@@ -113,7 +121,7 @@ class FormService {
             .groupBy(formsTable.id)
             .orderBy(desc(formsTable.createdAt))
 
-        return forms
+        return forms.map(f => ({ ...f, theme: toFormThemeId(f.theme) }))
     }
 
     public async getFormById(payload: GetFormByIdInputType) {
@@ -124,6 +132,7 @@ class FormService {
                 id: formsTable.id,
                 title: formsTable.title,
                 description: formsTable.description,
+                theme: formsTable.theme,
                 createdAt: formsTable.createdAt,
                 updatedAt: formsTable.updatedAt,
                 field: {
@@ -144,11 +153,11 @@ class FormService {
 
         if (rows.length === 0) return null
 
-        const { id, title, description, createdAt, updatedAt } = rows[0]!
+        const { id, title, description, theme, createdAt, updatedAt } = rows[0]!
         // A form with no fields yields one row whose `field` is null — drop it.
         const fields = rows.flatMap(r => (r.field && r.field.id ? [r.field] : []))
 
-        return { id, title, description, createdAt, updatedAt, fields }
+        return { id, title, description, theme: toFormThemeId(theme), createdAt, updatedAt, fields }
     }
 
     /** Headline numbers plus a per-day response series for the dashboard. */

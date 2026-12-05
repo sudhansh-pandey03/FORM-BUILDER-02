@@ -1,5 +1,5 @@
 import { NonRetriableError } from "inngest";
-import FormService from "@repo/services/form";
+import FormService, { toFormThemeId } from "@repo/services/form";
 import { inngest } from "../client";
 import { aiFormGenerateRequested } from "../events";
 import { aiFormJobService } from "../../jobs";
@@ -55,7 +55,7 @@ export const generateFormWithAi = inngest.createFunction(
     const job = await step.run("load-job", async () => {
       const found = await aiFormJobService.get(jobId);
       if (!found) throw new NonRetriableError(`AI form job ${jobId} not found`);
-      return { userId: found.userId, prompt: found.prompt, status: found.status, formId: found.formId };
+      return { userId: found.userId, prompt: found.prompt, theme: found.theme, status: found.status, formId: found.formId };
     });
 
     // A duplicate event for a job that already finished: nothing to do.
@@ -81,6 +81,7 @@ export const generateFormWithAi = inngest.createFunction(
         title: draft.title,
         description: draft.description ?? undefined,
         createdBy: job.userId,
+        theme: toFormThemeId(job.theme),
         fields: draft.fields,
       }),
     );

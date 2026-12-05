@@ -1,8 +1,12 @@
 import { z } from 'zod'
+import { FORM_THEME_IDS } from '@repo/services/form/themes'
+
+const formThemeEnum = z.enum(FORM_THEME_IDS).describe('Look of the public form')
 
 export const createFormInputModel = z.object({
     title: z.string().trim().min(1, 'Title is required').max(55).describe('Title of the form'),
     description: z.string().max(300).optional().describe('Description of the form'),
+    theme: formThemeEnum.optional(),
 })
 
 export const createFormOutputModel = z.object({
@@ -14,6 +18,7 @@ export const listFormsOutputModel = z.array(
         id: z.string().describe('ID of the form'),
         title: z.string().describe('Title of the form'),
         description: z.string().nullable().optional().describe('Description of the form'),
+        theme: formThemeEnum,
         createdAt: z.date().nullable().describe('Creation timestamp'),
         updatedAt: z.date().nullable().describe('Last updated timestamp'),
         responseCount: z.number().describe('Number of responses received'),
@@ -25,6 +30,7 @@ export const updateFormInputModel = z.object({
     formId: z.string().uuid().describe('UUID of the form'),
     title: z.string().trim().min(1, 'Title is required').max(55).optional(),
     description: z.string().max(300).nullable().optional(),
+    theme: formThemeEnum.optional(),
 })
 
 export const updateFormOutputModel = z.object({
@@ -103,6 +109,7 @@ export const getFormOutputModel = z.object({
     id: z.string(),
     title: z.string(),
     description: z.string().nullable().optional(),
+    theme: formThemeEnum,
     createdAt: z.date().nullable(),
     updatedAt: z.date().nullable(),
     fields: z.array(formFieldObject),
@@ -184,6 +191,7 @@ export const generateWithAiInputModel = z.object({
         .min(5, 'Describe the form you want in a few words')
         .max(1000, 'Keep the description under 1000 characters')
         .describe('What the form is for, in plain language'),
+    theme: formThemeEnum.optional().describe('Theme the generated form starts with'),
 })
 
 export const generateWithAiOutputModel = z.object({

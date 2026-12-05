@@ -3,10 +3,10 @@ import { aiFormJobsTable } from "@repo/database/models/ai-form-job";
 
 /** Status records for "create a form with AI" requests. */
 class AiFormJobService {
-  async create(payload: { userId: string; prompt: string }) {
+  async create(payload: { userId: string; prompt: string; theme?: string }) {
     const [job] = await db
       .insert(aiFormJobsTable)
-      .values({ userId: payload.userId, prompt: payload.prompt })
+      .values({ userId: payload.userId, prompt: payload.prompt, theme: payload.theme })
       .returning({ id: aiFormJobsTable.id });
     if (!job) throw new Error("Could not create the AI job");
     return job;

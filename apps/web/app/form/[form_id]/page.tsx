@@ -12,6 +12,8 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Field, FieldGroup, FieldLabel, FieldDescription, FieldError } from "~/components/ui/field";
 import { useGetForm, useSubmitForm } from "~/hooks/api/form";
 import type { FieldType } from "~/lib/form-helpers";
+import { cn } from "~/lib/utils";
+import { formThemeStyle, getFormTheme } from "~/lib/form-themes";
 
 type FormField = {
   id: string;
@@ -140,9 +142,11 @@ function FormFieldInput({
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** Page frame; `theme` re-colours everything inside it (see lib/form-themes). */
+function Shell({ theme: themeId, children }: { theme?: string; children: React.ReactNode }) {
+  const theme = getFormTheme(themeId);
   return (
-    <div className="min-h-svh bg-muted/40">
+    <div className={cn("min-h-svh text-foreground", theme.dark && "dark")} style={formThemeStyle(theme)}>
       <div className="h-2 bg-primary" />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-10 sm:py-16">
         {children}
@@ -216,7 +220,7 @@ export default function PublicFormPage({ params }: { params: Promise<{ form_id: 
 
   if (submitted) {
     return (
-      <Shell>
+      <Shell theme={form.theme}>
         <div className="flex flex-col items-center gap-3 rounded-xl border bg-card p-10 text-center shadow-sm">
           <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2Icon className="size-8" />
@@ -245,7 +249,7 @@ export default function PublicFormPage({ params }: { params: Promise<{ form_id: 
   const hasRequired = sortedFields.some((f) => f.isRequired);
 
   return (
-    <Shell>
+    <Shell theme={form.theme}>
       <div className="rounded-xl border border-t-4 border-t-primary bg-card p-6 shadow-sm sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{form.title}</h1>
         {form.description && (

@@ -48,11 +48,12 @@ export const formRouter = router({
         .input(createFormInputModel)
         .output(createFormOutputModel)
         .mutation(async ({ input, ctx }) => {
-            const { title, description } = input
+            const { title, description, theme } = input
 
             const { id } = await formService.createForm({
                 title,
                 description,
+                theme,
                 createdBy: ctx.user.id,
             })
 
@@ -271,7 +272,7 @@ export const formRouter = router({
                 throw new ServiceError('TOO_MANY_REQUESTS', `You can generate up to ${AI_GENERATIONS_PER_HOUR} forms per hour. Please try again later.`)
             }
 
-            const job = await aiFormJobService.create({ userId: ctx.user.id, prompt: input.prompt })
+            const job = await aiFormJobService.create({ userId: ctx.user.id, prompt: input.prompt, theme: input.theme })
             try {
                 // The event id makes retries of this send idempotent.
                 await inngest.send({ ...aiFormGenerateRequested.create({ jobId: job.id }), id: `ai-form-${job.id}` })

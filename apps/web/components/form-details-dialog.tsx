@@ -1,21 +1,23 @@
 "use client";
 
 import { useEffect } from "react";
-import { useForm, type SubmitHandler } from "react-hook-form";
+import { Controller, useForm, type SubmitHandler } from "react-hook-form";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
+import { FormThemePicker } from "~/components/form-theme-picker";
+import { DEFAULT_FORM_THEME, type FormThemeId } from "~/lib/form-themes";
 
-export type FormDetailsValues = { title: string; description: string };
+export type FormDetailsValues = { title: string; description: string; theme: FormThemeId };
 
 /** Create-a-form and rename-a-form share this dialog. */
 export function FormDetailsDialog({
   open,
   onOpenChange,
   mode,
-  defaultValues = { title: "", description: "" },
+  defaultValues = { title: "", description: "", theme: DEFAULT_FORM_THEME },
   onSubmit,
 }: {
   open: boolean;
@@ -27,6 +29,7 @@ export function FormDetailsDialog({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     watch,
     formState: { isSubmitting, errors },
@@ -38,14 +41,14 @@ export function FormDetailsDialog({
   }, [open]);
 
   const submit: SubmitHandler<FormDetailsValues> = async (values) => {
-    await onSubmit({ title: values.title.trim(), description: values.description.trim() });
+    await onSubmit({ title: values.title.trim(), description: values.description.trim(), theme: values.theme });
   };
 
   const titleLength = watch("title")?.length ?? 0;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !isSubmitting && onOpenChange(o)}>
-      <DialogContent>
+      <DialogContent className={mode === "create" ? "sm:max-w-2xl" : undefined}>
         <DialogHeader>
           <DialogTitle>{mode === "create" ? "Create a new form" : "Edit form details"}</DialogTitle>
           <DialogDescription>
@@ -86,6 +89,23 @@ export function FormDetailsDialog({
               />
               {errors.description && <FieldError>{errors.description.message}</FieldError>}
             </Field>
+            {mode === "create" && (
+              <Field>
+                <FieldLabel>Theme</FieldLabel>
+                <Controller
+                  name="theme"
+                  control={control}
+                  render={({ field }) => (
+                    <FormThemePicker
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={isSubmitting}
+                      className="max-h-56 overflow-y-auto p-1 sm:grid-cols-6"
+                    />
+                  )}
+                />
+              </Field>
+            )}
           </FieldGroup>
 
           <DialogFooter className="mt-6">

@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, varchar, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./user";
 import { formsTable } from "./form";
 
@@ -15,6 +15,9 @@ export const aiFormJobsTable = pgTable("ai_form_jobs", {
     userId: uuid("user_id").references(() => usersTable.id, { onDelete: "cascade" }).notNull(),
 
     prompt: text("prompt").notNull(),
+
+    // Theme the generated form is created with.
+    theme: varchar("theme", { length: 40 }).default("default").notNull(),
 
     status: aiFormJobStatusEnum("status").default("QUEUED").notNull(),
 
