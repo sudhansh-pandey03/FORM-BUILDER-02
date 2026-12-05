@@ -10,6 +10,8 @@ import { Textarea } from "~/components/ui/textarea";
 import { cn } from "~/lib/utils";
 import { trpc } from "~/trpc/client";
 import { useAiFormJob, useGenerateFormWithAI } from "~/hooks/api/form";
+import { FormThemePicker } from "~/components/form-theme-picker";
+import { DEFAULT_FORM_THEME, type FormThemeId } from "~/lib/form-themes";
 
 const EXAMPLES = [
   "Customer review form for my café",
@@ -33,6 +35,7 @@ export function AiFormDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const router = useRouter();
   const utils = trpc.useUtils();
   const [prompt, setPrompt] = useState("");
+  const [theme, setTheme] = useState<FormThemeId>(DEFAULT_FORM_THEME);
   const [phase, setPhase] = useState<Phase>("input");
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export function AiFormDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     }
     setError(null);
     try {
-      const { jobId: id } = await generateFormWithAIAsync({ prompt: text });
+      const { jobId: id } = await generateFormWithAIAsync({ prompt: text, theme });
       setJobId(id);
       setSlow(false);
       setPhase("working");
@@ -97,7 +100,7 @@ export function AiFormDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <SparklesIcon className="size-5 text-primary" />
@@ -172,6 +175,15 @@ export function AiFormDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                   {ex}
                 </button>
               ))}
+            </div>
+            <div className="space-y-2 pt-1">
+              <p className="text-sm font-medium">Theme</p>
+              <FormThemePicker
+                value={theme}
+                onChange={setTheme}
+                disabled={isPending}
+                className="max-h-48 overflow-y-auto p-1 sm:grid-cols-6"
+              />
             </div>
             {error && (
               <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">

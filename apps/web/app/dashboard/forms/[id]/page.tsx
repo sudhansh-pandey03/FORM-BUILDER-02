@@ -11,6 +11,7 @@ import {
   EyeIcon,
   InboxIcon,
   ListPlusIcon,
+  PaletteIcon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
@@ -43,6 +44,8 @@ import { PageHeader } from "~/components/page-header";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { FormDetailsDialog } from "~/components/form-details-dialog";
 import { ShareFormButton } from "~/components/share-form-button";
+import { FormThemeDialog } from "~/components/form-theme-dialog";
+import { getFormTheme } from "~/lib/form-themes";
 import {
   useGetFields,
   useCreateField,
@@ -204,6 +207,7 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
 
   const [createOpen, setCreateOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const [editingField, setEditingField] = useState<FieldRow | null>(null);
   const [deletingField, setDeletingField] = useState<FieldRow | null>(null);
 
@@ -285,6 +289,17 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
             <Button variant="ghost" size="sm" onClick={() => setDetailsOpen(true)} disabled={!form}>
               <SettingsIcon className="size-4" />
               Rename
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setThemeOpen(true)} disabled={!form}>
+              <PaletteIcon className="size-4" />
+              Theme
+              {form && (
+                <span
+                  className="size-3 rounded-full border"
+                  style={{ background: getFormTheme(form.theme).colors.primary }}
+                  aria-hidden
+                />
+              )}
             </Button>
             <Button variant="outline" size="sm" asChild>
               <a href={`/form/${formId}`} target="_blank" rel="noopener noreferrer">
@@ -465,11 +480,30 @@ export default function FormBuilderPage({ params }: { params: Promise<{ id: stri
         onConfirm={handleDelete}
       />
 
+      {form && (
+        <FormThemeDialog
+          open={themeOpen}
+          onOpenChange={setThemeOpen}
+          currentTheme={form.theme}
+          title={form.title}
+          description={form.description}
+          onSave={async (theme) => {
+            try {
+              await updateFormAsync({ formId, theme });
+              setThemeOpen(false);
+              toast.success(`Theme changed to ${getFormTheme(theme).name}`);
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Could not change the theme");
+            }
+          }}
+        />
+      )}
+
       <FormDetailsDialog
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
         mode="edit"
-        defaultValues={{ title: form?.title ?? "", description: form?.description ?? "" }}
+        defaultValues={{ title: form?.title ?? "", description: form?.description ?? "", theme: getFormTheme(form?.theme).id }}
         onSubmit={async (values) => {
           try {
             await updateFormAsync({ formId, title: values.title, description: values.description || null });
